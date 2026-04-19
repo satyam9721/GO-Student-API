@@ -1,42 +1,50 @@
-package config  
+package config
+
+import (
+	"flag"
+	"log"
+	"os"
+
+	"github.com/ilyakaznacheev/cleanenv"
+)
 
 type HTTPServer struct {
-	Add string
+	Addr string `yaml:"address" env-required:"true"`
 }
 
-type Config struct 
-{
-
-ENV string `yaml:"env" env:"ENV" env-required:"true" env-default:"production"`
-StoragePath string `yaml:"storage_path"  env-required:"true"`
-HTTPServer  `yaml:"http_server"`
-
+type Config struct {
+	ENV         string     `yaml:"env" env:"ENV" env-required:"true" env-default:"production"`
+	StoragePath string     `yaml:"storage_path" env-required:"true"`
+	HTTPServer  HTTPServer `yaml:"http_server"`
 }
 
 func MustLoad() *Config {
 	var configPath string
 
+	// Check ENV first
 	configPath = os.Getenv("CONFIG_PATH")
 
-	if configPath == "" { 
-		flag := flag.String("config", "", "Path to the config file")
+	if configPath == "" {
+		configPathFlag := flag.String("config", "", "Path to the config file")
 		flag.Parse()
-		configPath = *flag
+
+		configPath = *configPathFlag
 
 		if configPath == "" {
-			log.Fatal("Config path is required.PATH is not set")
+			log.Fatal("Config path is required. CONFIG_PATH is not set")
+		}
 	}
-}
-if _,err := os.Stat(configPath); os.IsNotExist(err) { 
-	log.Fatalf("config file does not exist at path: %s",configPath)
-}
-var cfg Config
-err := cleanenv.ReadConfig(configPath, &cfg)
 
-if err != nil {
-	log.Fatalf("can not read config file: %s",err.Error())
-}
+	// Check file exists
+	if _, err := os.Stat(configPath); os.IsNotExist(err) {
+		log.Fatalf("config file does not exist at path: %s", configPath)
+	}
 
-return &cfg;
+	var cfg Config
 
+	if err := cleanenv.ReadConfig(configPath, &cfg); err != nil {
+		log.Fatalf("cannot read config file: %s", err.Error())
+	}
+
+	return &cfg
 }
